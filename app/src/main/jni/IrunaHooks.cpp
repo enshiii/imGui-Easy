@@ -36,11 +36,12 @@ void (*orig_MonsterToAttack)(void *instance, int monsterID, int skillID) = nullp
 void (*orig_SkillUse)(void *instance, int16_t skillID, int8_t skillLv, int32_t targetUUID, int8_t targetKind) = nullptr;
 
 namespace {
-constexpr uintptr_t OFFSET_PLAYER_GET_INSTANCE = 0;
-constexpr uintptr_t OFFSET_PLAYER_MOVE         = 0;
+constexpr uintptr_t OFFSET_PLAYER_GET_INSTANCE = 0x21B6B58;
+constexpr uintptr_t OFFSET_PLAYER_MOVE         = 0x21AFD50;
 constexpr uintptr_t OFFSET_SET_WARP            = 0x28D42C4;
-constexpr uintptr_t OFFSET_MONSTER_TO_ATTACK   = 0;
-constexpr uintptr_t OFFSET_SKILL_USE           = 0;
+constexpr uintptr_t OFFSET_MONSTER_TO_ATTACK   = 0x208C8B4;
+constexpr uintptr_t OFFSET_SKILL_USE           = 0x208CBFC;
+= 0;
 
 void *hook_Player_get_Instance() {
     void *inst = orig_Player_get_Instance ? orig_Player_get_Instance() : nullptr;
