@@ -1,8 +1,17 @@
 #include "IrunaHooks.h"
 #include "And64InlineHook/And64InlineHook.hpp"
 #include "Includes/Logger.h"
+
+#ifndef OBFUSCATE
+#define OBFUSCATE(data) (data)
+#endif
+#ifndef OBFUSCATE_KEY
+#define OBFUSCATE_KEY(data, key) (data)
+#endif
+
 #include "Includes/Utils.h"
 #include <cstring>
+
 
 std::atomic<bool> g_noItemDelay{false};
 std::atomic<bool> g_noCastTime{false};
