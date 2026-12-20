@@ -17,9 +17,6 @@
 #include "backends/imgui_impl_android.h"
 #include "IrunaHooks.h"
 #include "DrawMenu.h"
-#include "Includes/Dobby/dobby.h"
-
-#define targetLibName OBFUSCATE("libil2cpp.so")
 
 namespace {
 int glWidth = 0;
@@ -29,6 +26,11 @@ bool g_imguiReady = false;
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
 void (*orig_Input)(void *thiz, void *ex_ab, void *ex_ac) = nullptr;
+
+const char *GetTargetLibName() {
+    static const char *libName = OBFUSCATE("libil2cpp.so");
+    return libName;
+}
 
 void hook_Input(void *thiz, void *ex_ab, void *ex_ac) {
     if (orig_Input != nullptr) {
@@ -114,7 +116,8 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 }
 
 void *imgui_go(void *) {
-    while (!isLibraryLoaded(targetLibName)) {
+    const char *targetLib = GetTargetLibName();
+    while (!isLibraryLoaded(targetLib)) {
         sleep(1);
     }
 
