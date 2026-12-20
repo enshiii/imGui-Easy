@@ -61,6 +61,28 @@ void SetupImgui() {
     g_imguiReady = true;
 }
 
+void DrawReopenPill() {
+    float pad = (glHeight > 0) ? (static_cast<float>(glHeight) * 0.025f) : 14.0f;
+    if (pad < 10.0f) pad = 10.0f;
+
+    float btnW = (glWidth > 0) ? (static_cast<float>(glWidth) * 0.13f) : 120.0f;
+    float btnH = (glHeight > 0) ? (static_cast<float>(glHeight) * 0.075f) : 44.0f;
+    if (btnW < 96.0f) btnW = 96.0f;
+    if (btnH < 40.0f) btnH = 40.0f;
+
+    ImGui::SetNextWindowPos(ImVec2(pad, pad), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(btnW, btnH), ImGuiCond_Always);
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground;
+
+    if (ImGui::Begin("##ReopenPill", nullptr, flags)) {
+        if (ImGui::Button("MENU", ImVec2(-1.0f, -1.0f))) {
+            g_showMenu = true;
+        }
+    }
+    ImGui::End();
+}
+
 EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
     eglQuerySurface(dpy, surface, EGL_WIDTH, &glWidth);
     eglQuerySurface(dpy, surface, EGL_HEIGHT, &glHeight);
@@ -78,6 +100,8 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 
         if (g_showMenu) {
             IrunaUI::Render(&g_showMenu);
+        } else {
+            DrawReopenPill();
         }
 
         ImGui::EndFrame();
