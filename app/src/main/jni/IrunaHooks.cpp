@@ -9,8 +9,9 @@
 #define OBFUSCATE_KEY(data, key) (data)
 #endif
 
-#include "Includes/Utils.h"
 #include <cstring>
+
+extern uintptr_t getAbsoluteAddress(const char *libraryName, uintptr_t relativeAddr);
 
 std::atomic<bool> g_noItemDelay{false};
 std::atomic<bool> g_noCastTime{false};
