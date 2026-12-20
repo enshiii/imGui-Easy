@@ -11,6 +11,7 @@
 #include "Includes/obfuscate.h"
 #include "Includes/Utils.h"
 #include "Includes/Macros.h"
+#include "And64InlineHook/And64InlineHook.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "backends/imgui_impl_opengl3.h"
@@ -93,11 +94,13 @@ void *imgui_go(void *) {
         sleep(1);
     }
 
+#if defined(__aarch64__)
     void *eglAddr = dlsym(RTLD_NEXT, "eglSwapBuffers");
     if (eglAddr != nullptr) {
-        DobbyHook(eglAddr, reinterpret_cast<void *>(hook_eglSwapBuffers),
-                  reinterpret_cast<void **>(&old_eglSwapBuffers));
+        A64HookFunction(eglAddr, reinterpret_cast<void *>(hook_eglSwapBuffers),
+                        reinterpret_cast<void **>(&old_eglSwapBuffers));
     }
+#endif
 
     init_il2cpp_hooks();
 
@@ -116,15 +119,18 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     (void)reserved;
     JNIEnv *env = nullptr;
     if (vm != nullptr && vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
+#if defined(__aarch64__)
         const char *sym = "_ZN7android13InputConsumer21initializeMotionEventEPNS_11MotionEventEPKNS_12InputMessageE";
-        void *sym_input = DobbySymbolResolver("/system/lib64/libinput.so", sym);
-        if (sym_input == nullptr) {
-            sym_input = DobbySymbolResolver("/system/lib/libinput.so", sym);
+        void *handle = dlopen("/system/lib64/libinput.so", RTLD_LAZY);
+        if (handle == nullptr) {
+            handle = dlopen("/system/lib/libinput.so", RTLD_LAZY);
         }
+        void *sym_input = (handle != nullptr) ? dlsym(handle, sym) : nullptr;
         if (sym_input != nullptr) {
-            DobbyHook(sym_input, reinterpret_cast<void *>(hook_Input),
-                      reinterpret_cast<void **>(&orig_Input));
+            A64HookFunction(sym_input, reinterpret_cast<void *>(hook_Input),
+                            reinterpret_cast<void **>(&orig_Input));
         }
+#endif
     }
     return JNI_VERSION_1_6;
 }
