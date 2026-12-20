@@ -7,9 +7,11 @@ LOCAL_MODULE := modmenu
 LOCAL_C_INCLUDES := \
     $(LOCAL_PATH) \
     $(LOCAL_PATH)/Includes \
+    $(LOCAL_PATH)/Includes/Dobby \
     $(LOCAL_PATH)/And64InlineHook \
     $(IMGUI_DIR) \
     $(IMGUI_DIR)/backends
+
 
 LOCAL_SRC_FILES := \
     Main.cpp \
