@@ -12,7 +12,6 @@ LOCAL_C_INCLUDES := \
     $(IMGUI_DIR) \
     $(IMGUI_DIR)/backends
 
-
 LOCAL_SRC_FILES := \
     Main.cpp \
     IrunaHooks.cpp \
