@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include "dobby.h"
 
 #define IRUNA_TARGET_LIB "libil2cpp.so"
 
@@ -38,6 +37,8 @@ extern void (*orig_Player_Move)(void *instance);
 extern void (*orig_setWarp)(void *instance, int areaID, int warpX, int warpZ);
 extern void (*orig_MonsterToAttack)(void *instance, int monsterID, int skillID);
 extern void (*orig_SkillUse)(void *instance, int16_t skillID, int8_t skillLv, int32_t targetUUID, int8_t targetKind);
+
+bool iruna_hook_function(void *target, void *replace, void **orig);
 
 bool is_valid_ptr(void *instance, uintptr_t &outAddr);
 void *resolve_player_instance();
