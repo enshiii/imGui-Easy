@@ -22,6 +22,8 @@
 #include "IrunaHooks.h"
 #include "DrawMenu.h"
 
+#define MOD_TAG "IRUNA_MOD"
+
 namespace {
 int glWidth = 0;
 int glHeight = 0;
@@ -33,26 +35,19 @@ std::atomic<bool> g_hooksInstalled{false};
 std::atomic<bool> g_hooksThreadSpawned{false};
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
-void (*orig_Input)(void *thiz, void *ex_ab, void *ex_ac) = nullptr;
 
 const char *GetTargetLibName() {
     return "libil2cpp.so";
 }
 
 void *install_il2cpp_hooks_delayed(void *) {
+    LOGI("%s: delayed hook thread started, sleeping 1s", MOD_TAG);
     sleep(1);
+    LOGI("%s: calling init_il2cpp_hooks()", MOD_TAG);
     init_il2cpp_hooks();
+    LOGI("%s: init_il2cpp_hooks() finished", MOD_TAG);
     pthread_exit(nullptr);
     return nullptr;
-}
-
-void hook_Input(void *thiz, void *ex_ab, void *ex_ac) {
-    if (orig_Input != nullptr) {
-        orig_Input(thiz, ex_ab, ex_ac);
-    }
-    if (g_showMenu && thiz != nullptr) {
-        ImGui_ImplAndroid_HandleInputEvent(reinterpret_cast<AInputEvent *>(thiz));
-    }
 }
 
 void SetupImgui() {
@@ -75,6 +70,7 @@ void SetupImgui() {
     ImGui::GetStyle().ScaleAllSizes(scale);
 
     g_imguiReady = true;
+    LOGI("%s: SetupImgui ready (%dx%d)", MOD_TAG, glWidth, glHeight);
 }
 
 void DrawReopenPill() {
@@ -126,11 +122,12 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         int frames = g_swapFrames.fetch_add(1, std::memory_order_acq_rel) + 1;
-        if (frames >= 180 && !g_hooksInstalled.exchange(true, std::memory_order_acq_rel)) {
+        if (frames == 180 && !g_hooksInstalled.exchange(true, std::memory_order_acq_rel)) {
             if (!g_hooksThreadSpawned.exchange(true, std::memory_order_acq_rel)) {
                 pthread_t hookThread;
                 pthread_create(&hookThread, nullptr, install_il2cpp_hooks_delayed, nullptr);
                 pthread_detach(hookThread);
+                LOGI("%s: spawned delayed hook thread at frame %d", MOD_TAG, frames);
             }
         }
     }
@@ -140,15 +137,19 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 
 void *imgui_go(void *) {
     const char *targetLib = GetTargetLibName();
+    LOGI("%s: waiting for %s", MOD_TAG, targetLib);
     while (!isLibraryLoaded(targetLib)) {
         sleep(1);
     }
+    LOGI("%s: %s loaded", MOD_TAG, targetLib);
 
 #if defined(__aarch64__)
     void *eglAddr = dlsym(RTLD_NEXT, "eglSwapBuffers");
+    LOGI("%s: eglSwapBuffers addr=%p", MOD_TAG, eglAddr);
     if (eglAddr != nullptr) {
         A64HookFunction(eglAddr, reinterpret_cast<void *>(hook_eglSwapBuffers),
                         reinterpret_cast<void **>(&old_eglSwapBuffers));
+        LOGI("%s: hooked eglSwapBuffers, old=%p", MOD_TAG, old_eglSwapBuffers);
     }
 #endif
 
@@ -159,27 +160,15 @@ void *imgui_go(void *) {
 
 __attribute__((constructor))
 void lib_main() {
+    LOGI("%s: lib_main constructor", MOD_TAG);
     pthread_t ptid;
     pthread_create(&ptid, nullptr, imgui_go, nullptr);
 }
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)vm;
     (void)reserved;
-    JNIEnv *env = nullptr;
-    if (vm != nullptr && vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
-#if defined(__aarch64__)
-        const char *sym = "_ZN7android13InputConsumer21initializeMotionEventEPNS_11MotionEventEPKNS_12InputMessageE";
-        void *handle = dlopen("/system/lib64/libinput.so", RTLD_LAZY);
-        if (handle == nullptr) {
-            handle = dlopen("/system/lib/libinput.so", RTLD_LAZY);
-        }
-        void *sym_input = (handle != nullptr) ? dlsym(handle, sym) : nullptr;
-        if (sym_input != nullptr) {
-            A64HookFunction(sym_input, reinterpret_cast<void *>(hook_Input),
-                            reinterpret_cast<void **>(&orig_Input));
-        }
-#endif
-    }
+    LOGI("%s: JNI_OnLoad (input hook disabled for isolation)", MOD_TAG);
     return JNI_VERSION_1_6;
 }
 
@@ -188,4 +177,5 @@ Java_com_android_support_Main_CheckOverlayPermission(JNIEnv *env, jobject thiz, 
     (void)env;
     (void)thiz;
     (void)ctx;
+    LOGI("%s: CheckOverlayPermission stub called", MOD_TAG);
 }
