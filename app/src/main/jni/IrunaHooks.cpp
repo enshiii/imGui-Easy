@@ -89,3 +89,11 @@ void set_patch_no_skill_delay(bool enabled) {
 void set_patch_no_skill_motion(bool enabled) {
     g_noSkillMotion.store(enabled, std::memory_order_release);
 }
+
+void set_walkthrough_wall(bool enabled) {
+    g_playerIsFly.store(enabled, std::memory_order_release);
+}
+
+void set_move_speed(int speed) {
+    g_moveSpeedVal.store(speed, std::memory_order_release);
+}
