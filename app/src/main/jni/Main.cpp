@@ -1,232 +1,131 @@
-#include <list>
-#include <vector>
-#include <string.h>
-#include <pthread.h>
-#include <thread>
+#include <atomic>
+#include <cstdint>
 #include <cstring>
-#include <jni.h>
-#include <unistd.h>
-#include <fstream>
-#include <iostream>
 #include <dlfcn.h>
+#include <jni.h>
+#include <pthread.h>
+#include <unistd.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
 #include "Includes/Logger.h"
 #include "Includes/obfuscate.h"
 #include "Includes/Utils.h"
-#include "KittyMemory/MemoryPatch.h"
-#include "Menu/Setup.h"
-#include <EGL/egl.h>
-#include <GLES2/gl2.h>
+#include "Includes/Macros.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_android.h"
-#include "ByNameModding/BNM.hpp"
-#include "Unity/Vector2.h"
-#include "Unity/Vector3.h"
-#include "Unity/Rect.h"
-#include "Unity/Quaternion.h"
-#include "offsets.h"
-#include "Drawing.h"
-#include "bools.h"
-#include "hooks.h"
-int  glWidth, glHeight;
-#include "EspManager.h"
-ESPManager *espManager;
+#include "dobby.h"
+#include "IrunaHooks.h"
 #include "DrawMenu.h"
 
-
-
-
-
-#define Hook(offset,newptr,oldptr) MSHookFunction((void*)getAbsoluteAddress("libil2cpp.so",offset),(void*)newptr,(void**)&oldptr)
-using namespace BNM;
-
-auto getClass(const char *C) {
-   auto clasz = LoadClass("", C);
-   return clasz;
-}
-auto getClass(const char *N, const char *C) {
-   auto clasz = LoadClass(N, C);
-   return clasz;
-}
-
-uintptr_t getOffset(LoadClass clasz, const char *M, int param = 0) {
-    uintptr_t offset = clasz.GetMethodOffsetByName(M, param);
-    return offset;
-}
-
-uintptr_t getOffset(LoadClass clasz, const char *M, std::vector<string>params_names) {
-    uintptr_t offset = clasz.GetMethodOffsetByName(M, params_names);
-    return offset;
-}
-uintptr_t address = 0;
-//Target lib here
 #define targetLibName OBFUSCATE("libil2cpp.so")
-#include "Includes/Macros.h"
 
+namespace {
+int glWidth = 0;
+int glHeight = 0;
+bool g_showMenu = true;
+bool g_imguiReady = false;
 
-#define HOOK(ret, func, ...) \
-    ret (*orig##func)(__VA_ARGS__); \
-    ret my##func(__VA_ARGS__)
+EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
+void (*orig_Input)(void *thiz, void *ex_ab, void *ex_ac) = nullptr;
 
-HOOK(void, Input, void *thiz, void *ex_ab, void *ex_ac){
-    origInput(thiz, ex_ab, ex_ac);
-    ImGui_ImplAndroid_HandleInputEvent((AInputEvent *)thiz);
-    return;
-}
-
-
-
-///PATCHIMG///
-struct Patches{
-MemoryPatch x;
-}hexPatches;
-
-
-
-
-
-void *enemyPlayer = NULL;
-void (*old_PlayerUpdate)(void *player);
-void _PlayerUpdate(void *player)
-         {
-   if (player != NULL) 
-      {
- if (Esp)
-     {
-      espManager->tryAddEnemy(player);
-      }
-   }
-old_PlayerUpdate(player);
-}
- 
-
-//Add Bool Name In bool.h Such Test
-
-int(*old_example)(void *player);
-int Example(void *player) {
-    if(player != NULL) {
-        if(Test) {
-            return 696969696969; // your hooking Value
-        }
+void hook_Input(void *thiz, void *ex_ab, void *ex_ac) {
+    if (orig_Input != nullptr) {
+        orig_Input(thiz, ex_ab, ex_ac);
     }
-    return old_example(player);  
+    if (g_showMenu && thiz != nullptr) {
+        ImGui_ImplAndroid_HandleInputEvent(reinterpret_cast<AInputEvent *>(thiz));
+    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void SetupImgui() {
-    // Setup Dear ImGui context
-    IMGUI_CHECKVERSION();    
+    IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-	io.DisplaySize = ImVec2((float)glWidth, (float)glHeight);
-    // Setup Dear ImGui style
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(static_cast<float>(glWidth), static_cast<float>(glHeight));
+
     ImGui::StyleColorsDark();
-    // Setup Platform/Renderer backends
     ImGui_ImplOpenGL3_Init("#version 100");
-    // We load the default font with increased size to improve readability on many devices with "high" DPI.
+
+    float scale = (glHeight > 0) ? (static_cast<float>(glHeight) / 540.0f) : 1.0f;
+    if (scale < 1.0f) scale = 1.0f;
+    if (scale > 2.2f) scale = 2.2f;
+
     ImFontConfig font_cfg;
-    font_cfg.SizePixels = 22.0f;
+    font_cfg.SizePixels = 15.0f * scale;
     io.Fonts->AddFontDefault(&font_cfg);
-    // Arbitrary scale-up
-    ImGui::GetStyle().ScaleAllSizes(3.0f);
+    ImGui::GetStyle().ScaleAllSizes(scale);
+
+    g_imguiReady = true;
 }
 
-bool clearMousePos = true, setup = false;
-
-
-
-
-EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface);
 EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
- eglQuerySurface(dpy, surface, EGL_WIDTH, &glWidth);
+    eglQuerySurface(dpy, surface, EGL_WIDTH, &glWidth);
     eglQuerySurface(dpy, surface, EGL_HEIGHT, &glHeight);
 
-	if (!setup) {
+    if (!g_imguiReady && glWidth > 0 && glHeight > 0) {
         SetupImgui();
-        setup = true;
     }
 
-    ImGuiIO &io = ImGui::GetIO();
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui::NewFrame();
-    DrawMenu();
-    DrawESP();
-    //Rendering
-    ImGui::EndFrame();
-    ImGui::Render();
-    glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (g_imguiReady && glWidth > 0 && glHeight > 0) {
+        ImGuiIO &io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(static_cast<float>(glWidth), static_cast<float>(glHeight));
 
-    if (clearMousePos) {
-        io.MousePos = ImVec2(-1, -1);
-        clearMousePos = false;
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui::NewFrame();
+
+        if (g_showMenu) {
+            IrunaUI::Render(&g_showMenu);
+        }
+
+        ImGui::EndFrame();
+        ImGui::Render();
+        glViewport(0, 0, glWidth, glHeight);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
 
-    return old_eglSwapBuffers(dpy, surface);
+    return (old_eglSwapBuffers != nullptr) ? old_eglSwapBuffers(dpy, surface) : EGL_FALSE;
 }
-
-
-
-
 
 void *imgui_go(void *) {
-    sleep(2);
-    espManager = new ESPManager();
-    address = findLibrary(targetLibName);
-    auto addr = (uintptr_t)dlsym(RTLD_NEXT, "eglSwapBuffers"); 
-   //Lets hook to the egl
-    DobbyHook((void *)addr, (void *)hook_eglSwapBuffers, (void **)&old_eglSwapBuffers);
+    while (!isLibraryLoaded(targetLibName)) {
+        sleep(1);
+    }
 
-    
-    MSHookFunction((void *)getAbsoluteAddress("libil2cpp.so", 0x45FDE8), (void *) _PlayerUpdate, (void **) &old_PlayerUpdate); 
+    void *eglAddr = dlsym(RTLD_NEXT, "eglSwapBuffers");
+    if (eglAddr != nullptr) {
+        DobbyHook(eglAddr, reinterpret_cast<void *>(hook_eglSwapBuffers),
+                  reinterpret_cast<void **>(&old_eglSwapBuffers));
+    }
 
+    init_il2cpp_hooks();
 
-
-
-DobbyHook((void *)getAbsoluteAddress("libil2cpp.so", 0x45FDE8), (void *) Example, (void **) &old_example); 
-
-//And If You Want Add Toggle Then Go To The DrawMenu.h
-//Use Dobbyhook For Hooking 
-   
     pthread_exit(nullptr);
     return nullptr;
-
-
 }
-
+}
 
 __attribute__((constructor))
 void lib_main() {
-    
-    // Create a new thread so it does not block the main thread, means the game would not freeze
     pthread_t ptid;
-    pthread_create(&ptid, NULL, imgui_go, NULL);
-    
+    pthread_create(&ptid, nullptr, imgui_go, nullptr);
 }
 
-JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void * reserved)
-{
-    JNIEnv *env;
-    vm->GetEnv((void **) &env, JNI_VERSION_1_6);
-
-    void *sym_input = DobbySymbolResolver(("/system/lib/libinput.so"), ("_ZN7android13InputConsumer21initializeMotionEventEPNS_11MotionEventEPKNS_12InputMessageE"));
-    if (NULL != sym_input){
-        DobbyHook((void *)sym_input, (void *) myInput, (void **)&origInput);
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void)reserved;
+    JNIEnv *env = nullptr;
+    if (vm != nullptr && vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
+        const char *sym = "_ZN7android13InputConsumer21initializeMotionEventEPNS_11MotionEventEPKNS_12InputMessageE";
+        void *sym_input = DobbySymbolResolver("/system/lib64/libinput.so", sym);
+        if (sym_input == nullptr) {
+            sym_input = DobbySymbolResolver("/system/lib/libinput.so", sym);
+        }
+        if (sym_input != nullptr) {
+            DobbyHook(sym_input, reinterpret_cast<void *>(hook_Input),
+                      reinterpret_cast<void **>(&orig_Input));
+        }
     }
     return JNI_VERSION_1_6;
 }
