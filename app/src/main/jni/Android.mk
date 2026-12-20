@@ -23,7 +23,7 @@ LOCAL_SRC_FILES := \
     ImGui/backends/imgui_impl_opengl3.cpp \
     ImGui/backends/imgui_impl_android.cpp
 
-LOCAL_CPPFLAGS += -fvisibility=hidden -fno-rtti -fno-exceptions
+LOCAL_CPPFLAGS += -fvisibility=hidden -fno-rtti -fno-exceptions -include cstdint -Wno-non-c-typedef-for-linkage
 LOCAL_LDLIBS := -llog -lEGL -lGLESv2 -landroid -ldl
 
 include $(BUILD_SHARED_LIBRARY)
