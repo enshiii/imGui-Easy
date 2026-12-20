@@ -14,8 +14,8 @@
 
 #include "Includes/Logger.h"
 #include "And64InlineHook/And64InlineHook.hpp"
-#include "imgui.h"
-#include "imgui_internal.h"
+#include "ImGui/imgui.h"
+#include "ImGui/imgui_internal.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_android.h"
 #include "IrunaHooks.h"
