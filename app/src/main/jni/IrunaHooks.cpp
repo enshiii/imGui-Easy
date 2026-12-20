@@ -56,7 +56,6 @@ bool call_set_warp(int32_t areaID, int32_t warpX, int32_t warpZ) {
     return false;
 }
 
-
 void trigger_player_move() {
     LOGW("IRUNA_MOD: trigger_player_move disabled during smoke test");
 }
@@ -73,4 +72,20 @@ void trigger_skill_use(int16_t skillID, int8_t skillLv, int32_t targetUUID, int8
     (void)targetUUID;
     (void)targetKind;
     LOGW("IRUNA_MOD: trigger_skill_use disabled during smoke test");
+}
+
+void set_patch_no_item_delay(bool enabled) {
+    g_noItemDelay.store(enabled, std::memory_order_release);
+}
+
+void set_patch_no_cast_time(bool enabled) {
+    g_noCastTime.store(enabled, std::memory_order_release);
+}
+
+void set_patch_no_skill_delay(bool enabled) {
+    g_noSkillDelay.store(enabled, std::memory_order_release);
+}
+
+void set_patch_no_skill_motion(bool enabled) {
+    g_noSkillMotion.store(enabled, std::memory_order_release);
 }
