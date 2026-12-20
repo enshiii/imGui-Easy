@@ -1,3 +1,4 @@
+#include "IrunaHooks.h"
 #include "And64InlineHook/And64InlineHook.hpp"
 
 bool iruna_hook_function(void *target, void *replace, void **orig) {
