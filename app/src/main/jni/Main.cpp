@@ -28,11 +28,22 @@ int glHeight = 0;
 bool g_showMenu = true;
 bool g_imguiReady = false;
 
+std::atomic<int> g_swapFrames{0};
+std::atomic<bool> g_hooksInstalled{false};
+std::atomic<bool> g_hooksThreadSpawned{false};
+
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
 void (*orig_Input)(void *thiz, void *ex_ab, void *ex_ac) = nullptr;
 
 const char *GetTargetLibName() {
     return "libil2cpp.so";
+}
+
+void *install_il2cpp_hooks_delayed(void *) {
+    sleep(1);
+    init_il2cpp_hooks();
+    pthread_exit(nullptr);
+    return nullptr;
 }
 
 void hook_Input(void *thiz, void *ex_ab, void *ex_ac) {
@@ -113,6 +124,15 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
         ImGui::Render();
         glViewport(0, 0, glWidth, glHeight);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+        int frames = g_swapFrames.fetch_add(1, std::memory_order_acq_rel) + 1;
+        if (frames >= 180 && !g_hooksInstalled.exchange(true, std::memory_order_acq_rel)) {
+            if (!g_hooksThreadSpawned.exchange(true, std::memory_order_acq_rel)) {
+                pthread_t hookThread;
+                pthread_create(&hookThread, nullptr, install_il2cpp_hooks_delayed, nullptr);
+                pthread_detach(hookThread);
+            }
+        }
     }
 
     return (old_eglSwapBuffers != nullptr) ? old_eglSwapBuffers(dpy, surface) : EGL_FALSE;
@@ -131,8 +151,6 @@ void *imgui_go(void *) {
                         reinterpret_cast<void **>(&old_eglSwapBuffers));
     }
 #endif
-
-    init_il2cpp_hooks();
 
     pthread_exit(nullptr);
     return nullptr;
@@ -163,4 +181,11 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
 #endif
     }
     return JNI_VERSION_1_6;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_android_support_Main_CheckOverlayPermission(JNIEnv *env, jobject thiz, jobject ctx) {
+    (void)env;
+    (void)thiz;
+    (void)ctx;
 }
