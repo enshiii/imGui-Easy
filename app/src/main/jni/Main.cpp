@@ -13,7 +13,6 @@
 #define AY_OBFUSCATE_DEFAULT_KEY 0
 
 #include "Includes/Logger.h"
-#include "Includes/Utils.h"
 #include "And64InlineHook/And64InlineHook.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -23,6 +22,8 @@
 #include "DrawMenu.h"
 
 #define MOD_TAG "IRUNA_MOD"
+
+extern bool isLibraryLoaded(const char *libraryName);
 
 namespace {
 int glWidth = 0;
@@ -156,7 +157,7 @@ void *imgui_go(void *) {
     pthread_exit(nullptr);
     return nullptr;
 }
-}
+} // namespace
 
 __attribute__((constructor))
 void lib_main() {
