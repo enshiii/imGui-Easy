@@ -1,4 +1,5 @@
 #include <atomic>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <dlfcn.h>
@@ -23,8 +24,6 @@
 
 #define MOD_TAG "IRUNA_MOD"
 
-extern bool isLibraryLoaded(const char *libraryName);
-
 namespace {
 int glWidth = 0;
 int glHeight = 0;
@@ -36,6 +35,26 @@ std::atomic<bool> g_hooksInstalled{false};
 std::atomic<bool> g_hooksThreadSpawned{false};
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
+
+bool isLibraryLoaded(const char *libraryName) {
+    if (libraryName == nullptr || libraryName[0] == '\0') {
+        return false;
+    }
+    FILE *fp = std::fopen("/proc/self/maps", "r");
+    if (fp == nullptr) {
+        return false;
+    }
+    char line[512];
+    bool found = false;
+    while (std::fgets(line, sizeof(line), fp) != nullptr) {
+        if (std::strstr(line, libraryName) != nullptr) {
+            found = true;
+            break;
+        }
+    }
+    std::fclose(fp);
+    return found;
+}
 
 const char *GetTargetLibName() {
     return "libil2cpp.so";
