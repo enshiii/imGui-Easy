@@ -33,6 +33,7 @@ bool g_imguiReady = false;
 std::atomic<int> g_swapFrames{0};
 std::atomic<bool> g_hooksInstalled{false};
 std::atomic<bool> g_hooksThreadSpawned{false};
+std::atomic<bool> g_imguiGoStarted{false};
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
 
@@ -180,9 +181,7 @@ void *imgui_go(void *) {
 
 __attribute__((constructor))
 void lib_main() {
-    LOGI("%s: lib_main constructor", MOD_TAG);
-    pthread_t ptid;
-    pthread_create(&ptid, nullptr, imgui_go, nullptr);
+    // Dikosongkan untuk isolasi: hindari spawn thread saat dlopen
 }
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
@@ -197,5 +196,11 @@ Java_com_android_support_Main_CheckOverlayPermission(JNIEnv *env, jobject thiz, 
     (void)env;
     (void)thiz;
     (void)ctx;
-    LOGI("%s: CheckOverlayPermission stub called", MOD_TAG);
+
+    if (!g_imguiGoStarted.exchange(true, std::memory_order_acq_rel)) {
+        pthread_t ptid;
+        pthread_create(&ptid, nullptr, imgui_go, nullptr);
+        pthread_detach(ptid);
+        LOGI("%s: imgui_go started via CheckOverlayPermission", MOD_TAG);
+    }
 }
