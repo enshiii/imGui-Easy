@@ -48,12 +48,14 @@ void init_il2cpp_hooks() {
     LOGI("IRUNA_MOD: init_il2cpp_hooks skipped (smoke test, offsets=0)");
 }
 
-void call_set_warp(int areaID, int warpX, int warpZ) {
+bool call_set_warp(int32_t areaID, int32_t warpX, int32_t warpZ) {
     (void)areaID;
     (void)warpX;
     (void)warpZ;
     LOGW("IRUNA_MOD: call_set_warp disabled during smoke test");
+    return false;
 }
+
 
 void trigger_player_move() {
     LOGW("IRUNA_MOD: trigger_player_move disabled during smoke test");
