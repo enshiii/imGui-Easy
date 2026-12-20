@@ -18,6 +18,7 @@
 #include "backends/imgui_impl_android.h"
 #include "IrunaHooks.h"
 #include "DrawMenu.h"
+#include "Includes/Dobby/dobby.h"
 
 #define targetLibName OBFUSCATE("libil2cpp.so")
 
