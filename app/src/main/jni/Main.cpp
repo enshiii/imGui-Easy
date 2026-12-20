@@ -7,8 +7,12 @@
 #include <unistd.h>
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
+
+#define OBFUSCATE(data) (data)
+#define OBFUSCATE_KEY(data, key) (data)
+#define AY_OBFUSCATE_DEFAULT_KEY 0
+
 #include "Includes/Logger.h"
-#include "Includes/obfuscate.h"
 #include "Includes/Utils.h"
 #include "And64InlineHook/And64InlineHook.hpp"
 #include "imgui.h"
@@ -30,7 +34,6 @@ void (*orig_Input)(void *thiz, void *ex_ab, void *ex_ac) = nullptr;
 const char *GetTargetLibName() {
     return "libil2cpp.so";
 }
-
 
 void hook_Input(void *thiz, void *ex_ab, void *ex_ac) {
     if (orig_Input != nullptr) {
